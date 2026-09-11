@@ -35,6 +35,7 @@ export class VerletChain {
   private restLengths: number[];
   private config: VerletChainConfig;
   private pinnedRoot: THREE.Vector3 = new THREE.Vector3();
+  private nextPosition = new THREE.Vector3();
 
   constructor(initialPositions: THREE.Vector3[], config: VerletChainConfig) {
     this.config = { ...config };
@@ -83,10 +84,10 @@ export class VerletChain {
 
       // velocity = (pos - prev) * damping
       _tmp.copy(pos).sub(prev).multiplyScalar(damping);
-      const newPos = pos.clone().add(_tmp).addScaledVector(_gravV, dt * dt);
+      this.nextPosition.copy(pos).add(_tmp).addScaledVector(_gravV, dt * dt);
 
       this.prevPositions[i].copy(pos);
-      this.positions[i].copy(newPos);
+      this.positions[i].copy(this.nextPosition);
     }
 
     // 2. Constraint solving

@@ -32,7 +32,7 @@ export interface PcmPlaybackHandle {
   /** `gain` (≤ 1.0) ducks this chunk for per-line volume direction (e.g. conspiratorial lean-in). */
   enqueueChunk(base64Pcm: string, gain?: number): void;
   /** Decode a raw MP3/AAC ArrayBuffer and schedule it for playback. */
-  decodeAndEnqueue(arrayBuffer: ArrayBuffer, gain?: number): Promise<void>;
+  decodeAndEnqueue(arrayBuffer: ArrayBuffer, gain?: number, signal?: AbortSignal): Promise<void>;
   /** Cancel speech immediately at the state-machine level and resolve after a
    *  bounded zero-amplitude audio tail has reached both speakers and recording. */
   flush(): Promise<void>;
@@ -252,10 +252,16 @@ export function usePcmPlayback(): PcmPlaybackHandle {
     scheduleBuffer(buffer, gain);
   }, [scheduleBuffer]);
 
-  const decodeAndEnqueue = useCallback(async (arrayBuffer: ArrayBuffer, gain = 1): Promise<void> => {
+  const decodeAndEnqueue = useCallback(async (arrayBuffer: ArrayBuffer, gain = 1, signal?: AbortSignal): Promise<void> => {
+    if (signal?.aborted) return;
     const ctx = getOrCreateContext();
+    const cancelled = () => signal?.aborted || ctxRef.current !== ctx || ctx.state === "closed";
     if (ctx.state === "suspended") await ctx.resume();
+    if (cancelled()) return;
     const buffer = await ctx.decodeAudioData(arrayBuffer);
+    // Decoding cannot itself be cancelled. Drop its result after a cancelled
+    // preview or unmount, before scheduleBuffer could recreate an AudioContext.
+    if (cancelled()) return;
     scheduleBuffer(buffer, gain);
   }, [scheduleBuffer]);
 

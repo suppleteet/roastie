@@ -1,0 +1,76 @@
+{
+  "name": "Sammy Schmooz",
+  "version": "continuous-skin-02",
+  "blender": "5.0.1",
+  "bindPose": "A pose; mouth slightly open",
+  "triangles": 29025,
+  "vertices": 15670,
+  "objects": 34,
+  "bones": 26,
+  "maxInfluences": 2,
+  "quadFaces": 13783,
+  "totalFaces": 14736,
+  "organicTopology": {
+    "Head_skin": {
+      "components": 1,
+      "nonManifoldEdges": 0,
+      "vertices": 3643,
+      "faces": 3641
+    },
+    "Hand_mesh_L": {
+      "components": 1,
+      "nonManifoldEdges": 0,
+      "vertices": 620,
+      "faces": 618
+    },
+    "Hand_mesh_R": {
+      "components": 1,
+      "nonManifoldEdges": 0,
+      "vertices": 638,
+      "faces": 636
+    }
+  },
+  "materials": [
+    "Bakelite_and_shoes",
+    "Brow_felt",
+    "Eye_ivory",
+    "Felt",
+    "Head_felt",
+    "Iris",
+    "Linen",
+    "Mouth_velvet",
+    "Silver_hair_cards",
+    "Tongue_felt",
+    "Tweed",
+    "Vintage_tie"
+  ],
+  "boneNames": [
+    "Root",
+    "Pelvis",
+    "Spine",
+    "Head",
+    "Jaw",
+    "Brow_R",
+    "Lid_R",
+    "Brow_L",
+    "Lid_L",
+    "Tie",
+    "UpperArm_R",
+    "Forearm_R",
+    "Hand_R",
+    "HandEnd_R",
+    "UpperArm_L",
+    "Forearm_L",
+    "Hand_L",
+    "HandEnd_L",
+    "Thigh_R",
+    "Shin_R",
+    "Foot_R",
+    "ToeEnd_R",
+    "Thigh_L",
+    "Shin_L",
+    "Foot_L",
+    "ToeEnd_L"
+  ],
+  "glbBytes": 3450468
+}
