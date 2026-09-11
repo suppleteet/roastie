@@ -27,7 +27,7 @@ import {
   toModelUnavailableError,
   type UserPart,
 } from "@/lib/llmClient";
-import type { GeminiWorkload } from "@/lib/geminiThinking";
+import { geminiOutputTokenLimit, type GeminiWorkload } from "@/lib/geminiThinking";
 import {
   estimateTokenCount,
   estimateUserPartsTokens,
@@ -228,7 +228,7 @@ function createConfiguredSession(apiKey: string, config: ConfiguredSession): str
       config: {
         systemInstruction: config.systemPrompt,
         thinkingConfig: geminiThinkingConfig(config.model, config.reasoningProfile),
-        maxOutputTokens: config.maxOutputTokens,
+        maxOutputTokens: geminiOutputTokenLimit(config.model, config.reasoningProfile, config.maxOutputTokens),
         responseMimeType: config.responseMimeType,
       },
     });
@@ -364,7 +364,7 @@ export async function* sendMessageStream(
                     session.model,
                     session.reasoningProfile,
                   ),
-                  maxOutputTokens: session.maxOutputTokens,
+                  maxOutputTokens: geminiOutputTokenLimit(session.model, session.reasoningProfile, session.maxOutputTokens),
                   responseMimeType: session.responseMimeType,
                 },
               }

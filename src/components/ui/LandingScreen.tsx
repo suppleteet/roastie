@@ -9,6 +9,7 @@ import { preloadLiveExperienceModules } from "@/lib/preloadLiveExperience";
 import { currentMediaCaptureBlockMessage } from "@/lib/mediaCaptureSupport";
 
 const MODEL_OPTIONS: { id: RoastModelId; label: string }[] = [
+  { id: "gemini-3.7-flash", label: "Gemini 3.7 Flash — New" },
   { id: "gemini-3.6-flash", label: "Gemini 3.6 Flash — Recommended" },
   { id: "gpt-5.6-terra", label: "GPT-5.6 Terra — Balanced" },
   { id: "gpt-5.6-luna", label: "GPT-5.6 Luna — Fast" },

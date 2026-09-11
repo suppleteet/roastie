@@ -66,6 +66,14 @@ const ELEVENLABS_ESTIMATED_COST_PER_1K_CHARS =
   Number(process.env.ELEVENLABS_ESTIMATED_COST_PER_1K_CHARS ?? "0.30");
 
 function priceForModel(model: string): { input: number; output: number } {
+  // Google's standard inference launch discount expires at the start of 2027.
+  // Keep estimates date-aware rather than baking the promotional rate in forever.
+  // https://ai.google.dev/gemini-api/docs/pricing (verified 2026-09-11)
+  if (["gemini-3.7-flash", "gemini-3.6-flash"].includes(model)) {
+    return Date.now() < Date.UTC(2027, 0, 1)
+      ? { input: 0.75, output: 3.75 }
+      : { input: 1.5, output: 7.5 };
+  }
   if (MODEL_PRICE_PER_MILLION[model]) return MODEL_PRICE_PER_MILLION[model];
   if (model.startsWith("gpt-")) return { input: 0.75, output: 4.5 };
   if (model.startsWith("claude-haiku")) return { input: 1, output: 5 };

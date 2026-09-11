@@ -52,7 +52,7 @@ Use `main` as the default working branch. Short-lived branches are allowed when 
 | Constant | Model ID | Used For |
 |----------|----------|----------|
 | `VISION_MODEL` | `gemini-3.6-flash` | Webcam frame analysis (`/api/vision`, `/api/analyze`) |
-| `ROAST_MODEL` | `gemini-3.6-flash` | Default joke generation model (`/api/generate-joke`, `/api/generate-speak`, `/api/generate-question`, `/api/rephrase-question`). The dev UI also offers GPT-5.6 Terra/Luna, Claude Sonnet 4.6/Haiku 4.5, and Gemini 3.5 Flash/Flash-Lite; persisted legacy model IDs remain accepted |
+| `ROAST_MODEL` | `gemini-3.6-flash` | Default joke generation model (`/api/generate-joke`, `/api/generate-speak`, `/api/generate-question`, `/api/rephrase-question`). The dev UI also offers Gemini 3.7 Flash, GPT-5.6 Terra/Luna, Claude Sonnet 4.6/Haiku 4.5, and Gemini 3.5 Flash/Flash-Lite; persisted legacy model IDs remain accepted |
 | `BRIDGE_MODEL` | `gemini-3.5-flash-lite` | Pinned low-latency conversational bridge model (`/api/generate-bridge`); never inherits the selectable joke model |
 | `ELEVENLABS_VOICE_ID` | `EXAVITQu4vr4xnSDxMaL` | TTS default voice — Rachel (Roast). Picked per-experience by `voiceIdForExperience()` |
 | `DEFAULT_ELEVENLABS_MODEL_ID` | `eleven_flash_v2_5` | Low-latency streaming TTS default; override via `ELEVENLABS_MODEL_ID` |
@@ -63,6 +63,8 @@ Use `main` as the default working branch. Short-lived branches are allowed when 
 > Multi-provider generation is live via `src/lib/llmClient.ts` (`gemini-*`, `gpt-*`/`o*`, `Codex-*`). Keep provider-specific SDK behavior inside that adapter so routes remain provider-agnostic.
 
 Run `/package-versions` before touching any API usage.
+
+**September 2026 Gemini refresh**: Gemini 3.7 Flash is an optional shared Roastie/Toastie choice. It rejects `minimal` thinking: `geminiThinkingConfig()` uses low for utility/creative work and medium for deliberate comedy. `geminiOutputTokenLimit()` reserves 1,024/2,048 extra tokens respectively because its output ceiling includes reasoning; apply it in both stateless and native-chat paths, once only. Defaults remain 3.6 Flash for jokes/vision and 3.5 Flash-Lite for bridges. Gemini 3.8 was tested but withheld after exceeding the conversational stall window. See `docs/model-refresh-2026-09-11.md` for measured latency and integration limitations.
 
 ## Session Modes
 

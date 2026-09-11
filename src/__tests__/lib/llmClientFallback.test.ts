@@ -11,6 +11,7 @@ afterEach(() => {
 
 describe("suggestedFallbackFor", () => {
   it("falls back one stable Gemini tier at a time", () => {
+    expect(suggestedFallbackFor("gemini-3.7-flash")).toBe("gemini-3.6-flash");
     expect(suggestedFallbackFor("gemini-3.6-flash")).toBe("gemini-3.5-flash");
     expect(suggestedFallbackFor("gemini-3.5-flash")).toBe("gemini-2.5-flash");
     expect(suggestedFallbackFor("gemini-2.5-flash")).toBeNull();

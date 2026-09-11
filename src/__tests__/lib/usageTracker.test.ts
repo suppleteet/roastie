@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   estimateTokenCount,
+  estimateCostUsd,
   estimateTtsCostUsd,
   getLlmUsageSnapshot,
   getUsageSnapshot,
@@ -14,7 +15,16 @@ beforeEach(() => {
   resetLlmUsageForTests();
 });
 
+afterEach(() => vi.useRealTimers());
+
 describe("usageTracker", () => {
+  it.each(["gemini-3.7-flash", "gemini-3.6-flash"])("expires the launch discount for %s", (model) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-31T23:59:59.999Z"));
+    expect(estimateCostUsd(model, 1_000_000, 1_000_000)).toBe(4.5);
+    vi.setSystemTime(new Date("2027-01-01T00:00:00.000Z"));
+    expect(estimateCostUsd(model, 1_000_000, 1_000_000)).toBe(9);
+  });
   it("estimates token counts from text", () => {
     expect(estimateTokenCount("")).toBe(0);
     expect(estimateTokenCount("abcd")).toBe(1);

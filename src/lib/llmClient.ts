@@ -15,7 +15,7 @@ import {
   estimateUserPartsTokens,
   recordLlmUsage,
 } from "@/lib/usageTracker";
-import { geminiThinkingConfig } from "@/lib/geminiThinking";
+import { geminiThinkingConfig, geminiOutputTokenLimit } from "@/lib/geminiThinking";
 import type { GeminiWorkload } from "@/lib/geminiThinking";
 
 // ─── Types ──────────────────────────────────────────────────────────────────────
@@ -78,6 +78,9 @@ export class ModelUnavailableError extends Error {
  * models have no auto-fallback path.
  */
 export function suggestedFallbackFor(failedModel: string): string | null {
+  if (failedModel === "gemini-3.7-flash") {
+    return "gemini-3.6-flash";
+  }
   if (failedModel === "gemini-3.6-flash") {
     return "gemini-3.5-flash";
   }
@@ -264,7 +267,7 @@ export async function generateText(req: LlmRequest): Promise<string> {
                 req.model,
                 req.reasoningProfile ?? "realtime-utility",
               ),
-              maxOutputTokens: req.maxOutputTokens,
+              maxOutputTokens: geminiOutputTokenLimit(req.model, req.reasoningProfile ?? "realtime-utility", req.maxOutputTokens),
               ...(req.forceJsonObject
                 ? { responseMimeType: "application/json" }
                 : {}),
@@ -375,7 +378,7 @@ export async function* generateTextStream(
                 req.model,
                 req.reasoningProfile ?? "realtime-utility",
               ),
-              maxOutputTokens: req.maxOutputTokens,
+              maxOutputTokens: geminiOutputTokenLimit(req.model, req.reasoningProfile ?? "realtime-utility", req.maxOutputTokens),
               abortSignal: req.signal,
               ...(req.forceJsonObject
                 ? { responseMimeType: "application/json" }
