@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#152c2c">
+<title>Lantern Garden · Eye Play</title>
+<style>
+:root{color-scheme:dark;--ink:#f7ebce;--soft:#c7d5bc;--leaf:#28473e;--gold:#f5cd73}
+*{box-sizing:border-box}
+body{margin:0;background:#152c2c;color:var(--ink);font-family:system-ui,sans-serif;min-height:100svh}
+main{max-width:660px;margin:auto;padding:clamp(16px,4vw,32px)}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+a,button{color:var(--ink);font:inherit;font-weight:650;touch-action:manipulation}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+header a,button{padding:10px 16px;border-radius:22px;background:var(--leaf);border:1px solid #6a8170;text-decoration:none;min-height:44px}
+button{cursor:pointer}
+button:disabled{opacity:.65;cursor:default}
+h1{font-family:Georgia,serif;font-weight:500;font-size:clamp(36px,8vw,64px);margin:12px 0 4px;line-height:1}
+p{margin:0;line-height:1.5}
+#hint{color:var(--soft);min-height:3em;margin:8px 0 6px}
+.stage{position:relative;border-radius:34px 34px 20px 20px;overflow:hidden;border:1px solid #607a64;background:#203a32}
+.stage svg{display:block;width:100%;height:auto}
+[hidden]{display:none!important}
+.controls{min-height:60px;margin-top:14px;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.choice{min-width:76px; min-height:60px}
+.choice svg,.sample svg{display:block;width:32px;height:30px;margin:auto}
+.sample{display:inline-flex;vertical-align:middle;margin-left:4px;padding:4px 8px;color:var(--ink);border:1px solid #748771;border-radius:10px}
+.primary{background:var(--gold);color:#352a1b;border:1px solid transparent}
+.plot{touch-action:none;user-select:none;display:block}
+#bug{transition:transform 1.2s cubic-bezier(.35,.16,.52,.99)}
+.halo{opacity:0;transition:opacity .55s ease}
+.lit .halo{opacity:1}
+details{color:var(--soft);text-align:center;font-size:14px}
+details button{display:block;margin:8px auto}
+@media(prefers-reduced-motion:reduce){#bug,.halo{transition:none}}
+</style>
+<main>
+<header><a href="./">All games</a><button type="button" id="sound" aria-pressed="true">Sound on</button></header>
+<h1>Lantern Garden</h1>
+<p id="hint" aria-live="polite">A little firefly is looking for its lantern.</p>
+<div class="stage" id="stage">
+<svg id="meadow" viewBox="0 0 360 260" aria-label="A firefly in a moonlit garden" role="img">
+<defs><radialGradient id="sky"><stop stop-color="#466053"/><stop offset="1" stop-color="#203b36"/></radialGradient><radialGradient id="glow"><stop stop-color="#ffd880" stop-opacity=".7"/><stop offset="1" stop-color="#ffd880" stop-opacity="0"/></radialGradient></defs>
+<rect width="360" height="260" fill="url(#sky)"/>
+<path d="M0 166Q70 132 146 173T360 146V260H0Z" fill="#2c5147"/>
+<path d="M0 205Q93 171 212 208T360 186V260H0Z" fill="#1c3936"/>
+<circle cx="282" cy="49" r="23" fill="#e3dfac"/><circle cx="292" cy="41" r="21" fill="#38564a"/>
+<g fill="#dbd59a"><circle cx="58" cy="38" r="1.8"/><circle cx="165" cy="56" r="2"/><circle cx="227" cy="26" r="1.4"/><circle cx="319" cy="102" r="1.8"/></g>
+<g stroke="#90a882" stroke-width="2.7" fill="none" stroke-linecap="round"><path d="M55 243Q53 192 68 157m-13 69q-6-27-21-30m24 19q13-18 21-15M165 246q10-51-1-102m6 59q-13-24-23-20m25 35q12-24 29-27M283 245q-3-49 11-102m-8 50q-15-25-31-22m31 38q10-23 29-26"/></g>
+<g fill="#efad9f"><path d="M68 157q-17-5-12-16q8-6 13 4q9-11 15-2q2 10-16 14"/><path d="M165 148q-18-6-12-17q8-7 12 4q7-12 15-4q3 11-15 17"/><path d="M294 149q-17-7-11-18q8-6 12 5q9-10 14-2q0 10-15 15"/></g>
+<g id="bug" style="transform:translate(55px,105px)"><circle r="27" fill="url(#glow)"/><ellipse rx="7" ry="4.4" transform="rotate(-30)" fill="#fbd57c"/><path d="M1 0Q-11-16-13-8Q-12-2 1 0M1 0Q-9 12-12 5Q-12 0 1 0" fill="#f9edd7"/><circle cx="7" cy="-3" r="3.4" fill="#ffeacc"/></g>
+</svg>
+<svg id="sand" class="plot" hidden viewBox="0 0 360 260" role="img" aria-label="Sand with a curved guide and a gold starting dot">
+<defs><radialGradient id="warm"><stop stop-color="#ffdd7f" stop-opacity=".75"/><stop offset="1" stop-color="#fbd37a" stop-opacity="0"/></radialGradient></defs>
+<rect width="360" height="260" fill="#263f36"/>
+<path d="M28 120Q36 66 135 63Q208 66 236 155Q241 222 133 232Q24 229 28 120Z" fill="#d5ae82"/>
+<path d="M35 167q41 40 101 43m-94-23q34 33 94 34" stroke="#bc926e" stroke-width="1.2" fill="none" opacity=".7"/>
+<g fill="#ae825f" opacity=".85"><circle cx="63" cy="133" r="1.8"/><circle cx="85" cy="89" r="1.3"/><circle cx="124" cy="172" r="1.7"/><circle cx="167" cy="174" r="1.6"/><circle cx="223" cy="154" r="1.3"/><circle cx="201" cy="117" r="1.7"/><circle cx="88" cy="177" r="1.5"/></g>
+<path id="guide" d="M76 158C76 79 180 79 180 158" fill="none" stroke="#724d3b" stroke-width="3.5" stroke-dasharray="1 9" stroke-linecap="round"/>
+<path id="track" fill="none" stroke="#82533d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="trackRim" fill="none" stroke="#eac79b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -2)"/>
+<circle id="startDot" cx="76" cy="158" r="10" fill="#ffcf69" stroke="#6d4a36" stroke-width="2"/>
+<g id="lantern"><circle class="halo" cx="278" cy="153" r="90" fill="url(#warm)"/>
+<path class="halo" d="M250 124Q252 77 280 80Q303 83 302 125" fill="none" stroke="#e6b55b" stroke-width="6" stroke-linecap="round"/>
+<path d="M254 125h44l14 62-19 16h-36l-17-16z" fill="#af744b" stroke="#f0bf75" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M265 141h21l7 37-8 9h-21l-7-9z" fill="#503c37"/>
+<path class="halo" d="M265 141h21l7 37-8 9h-21l-7-9z" fill="#ffdf89"/>
+<path d="m239 187 73 0m-59-63 45 0" stroke="#f0bf75" stroke-width="3.5" stroke-linecap="round"/>
+</g>
+</svg>
+</div>
+<div class="controls" id="controls" aria-label="Game controls"></div>
+<details id="alt" hidden><summary>Can’t drag?</summary><button type="button" id="finishByTap">Finish the handle with a tap</button></details>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const controls=$('controls'), hint=$('hint'), stage=$('stage'), sand=$('sand'), bug=$('bug');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let phase='intro', soundOn=true, audio, timers=[], pointer=null, progress=0, points=[], lastAudio=0;
+const shapes=['<circle cx="16" cy="16" r="10"/>','<path d="M6 22V16a10 10 0 0 1 20 0v6Z"/>','<path d="M16 4l11 12-11 12L5 16Z"/>'];
+const symbol=i=>'<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round">'+shapes[i]+'</svg>';
+const stops=[[117,80],[242,108],[164,133]];
+const curve=Array.from({length:49},(_,i)=>{const t=i/48;return [76+104*t*t*(3-2*t),158-237*(1-t)*t];});
+const len=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+function say(text){hint.textContent=text;}
+function button(text,action,cls='primary'){const b=document.createElement('button');b.type='button';b.className=cls;b.textContent=text;b.addEventListener('click',action);controls.append(b);return b;}
+function later(fn,ms){timers.push(setTimeout(fn,ms));}
+function enableAudio(){if(!soundOn)return;try{if(!audio){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;audio=new C();}if(audio.state==='suspended')audio.resume().catch(()=>{});}catch{}}
+function noise(kind){if(!soundOn||!audio||audio.state!=='running')return;
+ const now=audio.currentTime,seconds=kind==='sand'?.11:.36;if(kind==='sand'&&now-lastAudio<.09)return;lastAudio=now;
+ const source=audio.createBufferSource(), buf=audio.createBuffer(1,Math.ceil(audio.sampleRate*seconds),audio.sampleRate), data=buf.getChannelData(0);
+ for(let i=0;i<data.length;i++){const grain=kind==='sand'?(.25+Math.random()*.7):(Math.random()<.13?.8:.04);data[i]=(Math.random()*2-1)*grain*(1-i/data.length);}
+ const filter=audio.createBiquadFilter();filter.type='lowpass';filter.frequency.value=kind==='sand'?1100:1500;
+ const gain=audio.createGain();gain.gain.value=.12;source.buffer=buf;source.connect(filter).connect(gain).connect(audio.destination);source.start();
+}
+$('sound').addEventListener('click',()=>{soundOn=!soundOn;$('sound').textContent=soundOn?'Sound on':'Sound off';$('sound').setAttribute('aria-pressed',String(soundOn));if(soundOn)enableAudio();else audio?.suspend().catch(()=>{});});
+function intro(){
+ timers.forEach(clearTimeout);timers=[];phase='intro';pointer=null;progress=0;points=[];draw();
+ stage.classList.remove('lit');$('meadow').removeAttribute('hidden');sand.setAttribute('hidden','');$('alt').hidden=true;$('startDot').style.opacity='1';$('guide').style.opacity='1';
+ bug.style.transform='translate(55px,105px)';controls.textContent='';say('A little firefly is looking for its lantern.');
+ button('Follow the firefly',follow);
+}
+function follow(){
+ if(phase!=='intro')return;
+ enableAudio();phase='follow';controls.textContent='';say('Watch where the firefly lands.');
+ const gap=reduce?580:1220;
+ stops.forEach(([x,y],i)=>later(()=>{bug.style.transform='translate('+x+'px,'+y+'px)';},i*gap));
+ later(find,stops.length*gap+200);
+}
+function find(){
+ if(phase!=='follow')return;
+ phase='find';say('It wants a lantern shaped like this:');
+ const sample=document.createElement('span');sample.className='sample';sample.setAttribute('aria-label','Rounded top');sample.innerHTML=symbol(1);hint.append(sample);
+ ['Round lantern','Rounded-top lantern','Diamond lantern'].forEach((label,i)=>{
+  const b=button(label,()=>{
+   if(phase!=='find')return;
+   if(i===1){enableAudio();trace();}else{const sample=hint.querySelector('.sample');say('Look for the one with a curved top and a flat bottom.');if(sample)hint.append(sample);}
+  },'choice');b.setAttribute('aria-label',label);b.innerHTML=symbol(i);
+ });
+}
+function trace(){
+ phase='trace';controls.textContent='';$('meadow').setAttribute('hidden','');sand.removeAttribute('hidden');$('alt').hidden=false;
+ say('The lantern needs a handle. Start at the gold dot and drag along the curve.');
+}
+function draw(){
+ const d=points.map(([x,y],i)=>(i?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)).join('');
+ $('track').setAttribute('d',d);$('trackRim').setAttribute('d',d);
+}
+function coords(e){const p=sand.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(sand.getScreenCTM().inverse());}
+function move(from,to){
+ const slices=Math.min(200,Math.max(1,Math.ceil(len(from,to)/3)));
+ for(let j=1;j<=slices&&phase==='trace';j++){
+  const v=[from[0]+(to[0]-from[0])*j/slices,from[1]+(to[1]-from[1])*j/slices];
+  if(points.length<1800)points.push(v);
+  let steps=0;while(progress<48&&steps<4&&len(v,curve[progress+1])<=18){progress++;steps++;}
+  if(progress>=45&&len(v,curve[48])<=20){finish();return;}
+ }
+ draw();noise('sand');
+}
+sand.addEventListener('pointerdown',e=>{
+ if(phase!=='trace'||pointer!==null||e.button!==0)return;
+ const q=coords(e),v=[q.x,q.y],target=curve[progress];
+ if(len(v,target)>25){say(progress?'Pick up at the gold dot.':'Start at the gold dot on the left.');return;}
+ enableAudio();pointer=e.pointerId;sand.setPointerCapture(pointer);
+ if(points.length&&len(points[points.length-1],v)>24){points=curve.slice(0,progress+1);}
+ points.push(v);draw();$('startDot').style.opacity='0';
+});
+sand.addEventListener('pointermove',e=>{
+ if(e.pointerId!==pointer||phase!=='trace')return;
+ const q=coords(e);move(points[points.length-1],[q.x,q.y]);
+});
+function lift(e){
+ if(e.pointerId!==pointer)return;pointer=null;
+ if(phase!=='trace')return;
+ points=curve.slice(0,progress+1);if(!progress)points=[];draw();
+ const dot=$('startDot');dot.setAttribute('cx',curve[progress][0]);dot.setAttribute('cy',curve[progress][1]);dot.style.opacity='1';
+ say(progress?'Keep going from the gold dot.':'Try following the dotted curve from the gold dot.');
+}
+sand.addEventListener('pointerup',lift);sand.addEventListener('pointercancel',lift);sand.addEventListener('lostpointercapture',lift);
+function finish(){
+ if(phase!=='trace')return;
+ phase='done';pointer=null;say('You made a handle. Look, the lantern is glowing!');$('alt').hidden=true;
+ points=curve;draw();$('startDot').style.opacity='0';$('guide').style.opacity='0';stage.classList.add('lit');noise('fire');
+ controls.textContent='';button('Play again',()=>{$('startDot').setAttribute('cx','76');$('startDot').setAttribute('cy','158');intro();});
+}
+$('finishByTap').addEventListener('click',()=>{enableAudio();finish();});
+intro();
+</script>
+</html>
