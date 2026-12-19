@@ -27,17 +27,22 @@ p{margin:0;line-height:1.5}
 .sample{display:inline-flex;vertical-align:middle;margin-left:4px;padding:4px 8px;color:var(--ink);border:1px solid #748771;border-radius:10px}
 .primary{background:var(--gold);color:#352a1b;border:1px solid transparent}
 .plot{touch-action:none;user-select:none;display:block}
-#bug{transition:transform 1.2s cubic-bezier(.35,.16,.52,.99)}
+#bug{transition:transform .72s cubic-bezier(.35,.16,.52,.99)}
+#firefly{position:absolute;left:15.28%;top:40.38%;width:58px;height:58px;
+ min-height:0;padding:0;transform:translate(-50%,-50%);border:2px solid #ffdda0;
+ border-radius:50%;background:transparent;box-shadow:0 0 0 4px #ffdda037;
+ transition:left .72s cubic-bezier(.35,.16,.52,.99),top .72s cubic-bezier(.35,.16,.52,.99),opacity .15s}
+#firefly[aria-disabled="true"]{opacity:0;pointer-events:none}
 .halo{opacity:0;transition:opacity .55s ease}
 .lit .halo{opacity:1}
 details{color:var(--soft);text-align:center;font-size:14px}
 details button{display:block;margin:8px auto}
-@media(prefers-reduced-motion:reduce){#bug,.halo{transition:none}}
+@media(prefers-reduced-motion:reduce){#bug,#firefly,.halo{transition:none}}
 </style>
 <main>
 <header><a href="./">All games</a><button type="button" id="sound" aria-pressed="true">Sound on</button></header>
 <h1>Lantern Garden</h1>
-<p id="hint" aria-live="polite">A little firefly is looking for its lantern.</p>
+<p id="hint" aria-live="polite">Tap the glowing firefly.</p>
 <div class="stage" id="stage">
 <svg id="meadow" viewBox="0 0 360 260" aria-label="A firefly in a moonlit garden" role="img">
 <defs><radialGradient id="sky"><stop stop-color="#466053"/><stop offset="1" stop-color="#203b36"/></radialGradient><radialGradient id="glow"><stop stop-color="#ffd880" stop-opacity=".7"/><stop offset="1" stop-color="#ffd880" stop-opacity="0"/></radialGradient></defs>
@@ -50,6 +55,7 @@ details button{display:block;margin:8px auto}
 <g fill="#efad9f"><path d="M68 157q-17-5-12-16q8-6 13 4q9-11 15-2q2 10-16 14"/><path d="M165 148q-18-6-12-17q8-7 12 4q7-12 15-4q3 11-15 17"/><path d="M294 149q-17-7-11-18q8-6 12 5q9-10 14-2q0 10-15 15"/></g>
 <g id="bug" style="transform:translate(55px,105px)"><circle r="27" fill="url(#glow)"/><ellipse rx="7" ry="4.4" transform="rotate(-30)" fill="#fbd57c"/><path d="M1 0Q-11-16-13-8Q-12-2 1 0M1 0Q-9 12-12 5Q-12 0 1 0" fill="#f9edd7"/><circle cx="7" cy="-3" r="3.4" fill="#ffeacc"/></g>
 </svg>
+<button type="button" id="firefly" aria-label="Tap the glowing firefly"></button>
 <svg id="sand" class="plot" hidden viewBox="0 0 360 260" role="img" aria-label="Sand with a curved guide and a gold starting dot">
 <defs><radialGradient id="warm"><stop stop-color="#ffdd7f" stop-opacity=".75"/><stop offset="1" stop-color="#fbd37a" stop-opacity="0"/></radialGradient></defs>
 <rect width="360" height="260" fill="#263f36"/>
@@ -80,7 +86,7 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let phase='intro', soundOn=true, audio, timers=[], pointer=null, progress=0, points=[], lastAudio=0;
 const shapes=['<circle cx="16" cy="16" r="10"/>','<path d="M6 22V16a10 10 0 0 1 20 0v6Z"/>','<path d="M16 4l11 12-11 12L5 16Z"/>'];
 const symbol=i=>'<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linejoin="round">'+shapes[i]+'</svg>';
-const stops=[[117,80],[242,108],[164,133]];
+const firefly=$('firefly');
 const curve=Array.from({length:49},(_,i)=>{const t=i/48;return [76+104*t*t*(3-2*t),158-237*(1-t)*t];});
 const len=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 function say(text){hint.textContent=text;}
@@ -95,28 +101,34 @@ function noise(kind){if(!soundOn||!audio||audio.state!=='running')return;
  const gain=audio.createGain();gain.gain.value=.12;source.buffer=buf;source.connect(filter).connect(gain).connect(audio.destination);source.start();
 }
 $('sound').addEventListener('click',()=>{soundOn=!soundOn;$('sound').textContent=soundOn?'Sound on':'Sound off';$('sound').setAttribute('aria-pressed',String(soundOn));if(soundOn)enableAudio();else audio?.suspend().catch(()=>{});});
+function placeFirefly(x,y){
+ bug.style.transform='translate('+x+'px,'+y+'px)';
+ firefly.style.left=(100*x/360)+'%';firefly.style.top=(100*y/260)+'%';
+}
 function intro(){
  timers.forEach(clearTimeout);timers=[];phase='intro';pointer=null;progress=0;points=[];draw();
  stage.classList.remove('lit');$('meadow').removeAttribute('hidden');sand.setAttribute('hidden','');$('alt').hidden=true;$('startDot').style.opacity='1';$('guide').style.opacity='1';
- bug.style.transform='translate(55px,105px)';controls.textContent='';say('A little firefly is looking for its lantern.');
- button('Follow the firefly',follow);
+ placeFirefly(55,105);firefly.hidden=false;firefly.removeAttribute('aria-disabled');
+ firefly.setAttribute('aria-label','Tap the glowing firefly');controls.textContent='';say('Tap the glowing firefly.');
 }
-function follow(){
+firefly.addEventListener('click',()=>{
+ if(phase==='landed'){find();return;}
  if(phase!=='intro')return;
- enableAudio();phase='follow';controls.textContent='';say('Watch where the firefly lands.');
- const gap=reduce?580:1220;
- stops.forEach(([x,y],i)=>later(()=>{bug.style.transform='translate('+x+'px,'+y+'px)';},i*gap));
- later(find,stops.length*gap+200);
-}
+ enableAudio();phase='flying';firefly.setAttribute('aria-disabled','true');say('There it goes!');
+ placeFirefly(294,134);
+ const landed=()=>{phase='landed';firefly.removeAttribute('aria-disabled');
+  firefly.setAttribute('aria-label','Tap the firefly on the flower');say('Tap it on the flower.');};
+ if(reduce)landed();else later(landed,730);
+});
 function find(){
- if(phase!=='follow')return;
- phase='find';say('It wants a lantern shaped like this:');
+ if(phase!=='landed')return;
+ phase='find';firefly.hidden=true;say('It wants a lantern shaped like this:');
  const sample=document.createElement('span');sample.className='sample';sample.setAttribute('aria-label','Rounded top');sample.innerHTML=symbol(1);hint.append(sample);
  ['Round lantern','Rounded-top lantern','Diamond lantern'].forEach((label,i)=>{
   const b=button(label,()=>{
    if(phase!=='find')return;
    if(i===1){enableAudio();trace();}else{const sample=hint.querySelector('.sample');say('Look for the one with a curved top and a flat bottom.');if(sample)hint.append(sample);}
-  },'choice');b.setAttribute('aria-label',label);b.innerHTML=symbol(i);
+  },'choice');b.setAttribute('aria-label',label);b.innerHTML=symbol(i);if(i===0)b.focus();
  });
 }
 function trace(){
