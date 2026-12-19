@@ -45,11 +45,11 @@ export default function App() {
       {game === null ? (
         <View style={styles.menu}>
           {Platform.OS === 'web' && createElement('a', {
-            href: './garden.html',
+            href: './shapes.html',
             style: { display: 'block', textAlign: 'center', minHeight: 48, padding: 12,
               borderRadius: 14, background: '#226350', color: '#fff',
               fontFamily: 'system-ui, sans-serif', fontWeight: 750, textDecoration: 'none' },
-          }, 'Lantern Garden')}
+          }, 'Draw Shapes')}
           <Pressable style={styles.button} onPress={() => { setStep(0); setHint(false); setGame('trail'); }} accessibilityRole="button"><Text style={styles.label}>Star Trail</Text></Pressable>
           <Pressable style={styles.button} onPress={() => { setStep(0); setHint(false); setGame('targets'); }} accessibilityRole="button"><Text style={styles.label}>Find the Star</Text></Pressable>
         </View>
