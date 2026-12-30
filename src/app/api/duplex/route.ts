@@ -1,0 +1,60 @@
+import { GoogleGenAI } from "gemini-live-sdk";
+import { readLimitedJson, ApiRequestError } from "@/lib/apiRequest";
+import { direction, voices } from "@/lib/duplexOptions";
+import { duplexPersona } from "@/lib/duplexPersona";
+
+function reply(data: Record<string, string>, status = 200) {
+  return Response.json(data, { status, headers: { "Cache-Control": "private, no-store" } });
+}
+
+// This endpoint is for local development and the Vercel preview only.
+export async function POST(req: Request) {
+  if (process.env.VERCEL_ENV === "production") return new Response(null, { status: 404 });
+  if (req.headers.get("origin") !== new URL(req.url).origin ||
+      req.headers.get("x-roastie-call") !== "duplex") {
+    return reply({ error: "Open the call page again and retry." }, 403);
+  }
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return reply({ error: "The Gemini key is missing from this preview." }, 503);
+  let settings: Record<string, unknown>;
+  try {
+    settings = await readLimitedJson(req, 4096);
+  } catch (err) {
+    return reply({ error: "Invalid settings." }, err instanceof ApiRequestError ? err.status : 400);
+  }
+  if (settings.mode !== "clean" && settings.mode !== "vulgar") {
+    return reply({ error: "Choose a comedy setting." }, 400);
+  }
+
+  const voice = settings.voice ?? "Fola";
+  const notes = settings.direction ?? direction;
+  if (typeof voice !== "string" || !voices.includes(voice) || typeof notes !== "string" || notes.length > 650) {
+    return reply({ error: "Choose a preset and keep actor directions under 650 characters." }, 400);
+  }
+  try {
+    const ai = new GoogleGenAI({ apiKey: key, apiVersion: "v1beta" });
+    const interaction = await ai.interactions.create({
+      model: "gemini-live-duplex-1",
+      store: false,
+      system_instruction: duplexPersona(settings.mode, notes),
+      generation_config: {
+        thinking_level: "low",
+        speech_config: [{ voice, language: "en-US" }],
+      },
+      api_version: "v1beta",
+    });
+    if (!interaction.id || req.signal.aborted) throw new Error("No active call");
+    const { auth_token } = await ai.interactions.authTokens.create(
+      interaction.id, { api_version: "v1beta" },
+    );
+    if (!auth_token) throw new Error("No call token");
+    return reply({ interactionId: interaction.id, authToken: auth_token });
+  } catch (err) {
+    // Provider errors may carry credentials or request contents. Return only a category.
+    const code = err instanceof Error && "status" in err ? err.status : undefined;
+    if (code === 429) return reply({ error: "Gemini is at its call limit. Try again in a minute." }, 429);
+    if (code === 403 || code === 401) return reply({ error: "Gemini denied access to Duplex for this project." }, 403);
+    if (code === 400 || code === 404) return reply({ error: "Gemini rejected this call setup. Try the Fola preset." }, 502);
+    return reply({ error: "Couldn’t start Gemini Live. Try calling again." }, 502);
+  }
+}

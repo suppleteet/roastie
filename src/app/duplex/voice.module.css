@@ -1,0 +1,69 @@
+.room {
+  min-height: 100dvh;
+  background: radial-gradient(ellipse at 50% 36%, #362148, #160f1e 62%, #110d15);
+  color: #fcf6ea;
+  display: grid;
+  justify-items: center;
+  font-family: "Avenir Next", system-ui, sans-serif;
+}
+.phone {
+  width: min(100%, 460px);
+  display: flex;
+  flex-direction: column;
+  padding: max(24px, env(safe-area-inset-top)) 24px max(22px, env(safe-area-inset-bottom));
+}
+.phone header, .actions, .modes, .phone button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.phone header {justify-content:space-between; color:#cfbce1; font-size:13px; letter-spacing:.04em}
+.phone header strong {font: bold italic 21px Georgia,serif;letter-spacing:-.04em;color:#fff2d6}
+.stage, .controls {display:grid; justify-items:center; text-align:center}
+.stage {flex:1;align-content:center; padding:24px 0; gap:8px}
+.photo {
+  width: min(53vw, 22dvh, 226px);
+  aspect-ratio: 1;
+  background:#1a0c00;
+  overflow:hidden;
+  border-radius:50%;
+  border: 2px solid #ae80cb;
+  box-shadow:0 0 0 9px #bb8bef14, 0 0 0 18px #bb8bef09;
+  margin-bottom:20px;
+}
+.photo[data-live=true] {border-color:#baff99; box-shadow:0 0 0 9px #baff9915, 0 0 0 18px #baff9909}
+.photo img {width:100%;transform:scale(1.24)}
+.phone h1 {font:bold clamp(48px, 8dvh, 72px)/1 Georgia,serif; letter-spacing:-.06em;}
+.phone p {font-size:16px; color:#d4c2eb}
+.phone time {font-variant-numeric:tabular-nums; color:#baff99}
+.controls {gap:14px}
+.controls p {color:#ffc0b4; font-size:15px}
+.phone button {min-height:46px; flex:1; border-radius:100px; gap:10px; font-weight:650; touch-action:manipulation}
+.modes {background:#100c17; border-radius:100px; padding:4px; width:min(100%,260px);font-size:15px; color:#cab9d7}
+.modes button[aria-pressed=true] {background:#483452; color:#fff}
+.actions {width:100%;gap:10px}
+.actions button {min-height:64px;font-size:19px}
+.actions .start {background:#c1fa97; color:#192614}
+.actions .stop {background:#ff786d; color:#300b0b; flex:1.4}
+.actions .mute,.sound {background:#493951; padding:0 16px}
+.phone small {color:#baaac4;font-size:13px; line-height:1.55}
+@media(max-height:580px) {
+  .photo {display:none}
+  .stage {padding:12px 0}
+  .controls {gap:10px}
+}
+
+.options {width:100%; text-align:left; color:#e4d7f0; font-size:15px}
+.options label, .options summary {display:flex;align-items:center;justify-content:space-between;min-height:48px;border-bottom:1px solid #ffffff25;cursor:pointer}
+.options select {background:#2e203b;color:#c1fa97;padding:8px 10px;border-radius:10px;font-size:16px;font-weight:600}
+.options summary::-webkit-details-marker {display:none}
+.options summary::after {content:"+";color:#c1fa97;font-size:22px;padding-right:10px}
+.options details[open] summary::after {content:"−"}
+.options textarea {background:#100c17;display:block;color:#fcf6ea;border-radius:12px;padding:12px;font:16px/1.4 system-ui;width:100%;margin-top:10px}
+.options button {color:#c1fa97;font-size:14px}
+@media(max-height:740px) {
+  .stage {padding:16px 0}
+  .photo {width:16dvh;margin-bottom:10px}
+  .phone h1 {font-size:42px}
+  .controls {gap:10px}
+}
