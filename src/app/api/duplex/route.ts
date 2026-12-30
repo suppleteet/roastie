@@ -63,7 +63,11 @@ export async function POST(req: Request) {
       return new Response(Buffer.from(data, "base64"), {
         headers: { "Content-Type": "audio/wav", "Cache-Control": "private, no-store" },
       });
-    } catch {
+    } catch (err) {
+      if (err instanceof Error && (("status" in err && err.status === 429) ||
+          ("statusCode" in err && err.statusCode === 429))) {
+        return reply({ error: "Gemini TTS quota reached." }, 429);
+      }
       return reply({ error: "Sample unavailable. Try Google AI Studio." }, 502);
     }
   }

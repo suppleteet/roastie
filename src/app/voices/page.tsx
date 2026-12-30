@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { batchSize, fallbackVoices, favoritesKey, isPresetName, quickLine, rank, type Preset, type Starter } from "@/lib/duplexOptions";
+import { favoritesKey, isPresetName, quickLine, rank, type Preset } from "@/lib/duplexOptions";
 import { Player, prepareClip, type Clip } from "./player";
+import { readLibrary } from "./library";
 import styles from "./page.module.css";
 
 type Take = Preset & { clip: Clip };
@@ -18,7 +19,8 @@ export default function VoiceSamples() {
   const player = useRef<Player | null>(null);
   const pending = useRef<AbortController | null>(null);
   const [catalog, setCatalog] = useState<Preset[]>();
-  const [offline, setOffline] = useState(false);
+  const [scope, setScope] = useState<"us" | "ny" | "all">("us");
+  const [limited, setLimited] = useState(false);
   const [takes, setTakes] = useState<Take[]>([]);
   const [busy, setBusy] = useState(true);
   const [playing, setPlaying] = useState("");
@@ -40,31 +42,45 @@ export default function VoiceSamples() {
     } catch { /* Stars still work for this session. */ }
 
     async function load() {
-      const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(24000)]);
-      const library: Promise<Preset[]> = fetch("/api/duplex", { headers, signal })
-        .then(async res => {
-          if (!res.ok) throw new Error();
-          const all: Preset[] = await res.json();
-          return all.sort((a, b) => rank(b) - rank(a));
-        }).catch(() => {
-          if (!abort.signal.aborted) setOffline(true);
-          return fallbackVoices;
-        });
-      const starters: Starter[] = await fetch("/voices/starter", { signal })
-        .then(r => r.ok ? r.json() : []).catch(() => []);
       const ready: Take[] = [];
-      for (const { wav, ...v } of starters) {
+      let all: Preset[] = [];
+      const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(180000)]);
+      try {
+        const res = await fetch("/voices/starter", { signal });
+        await readLibrary(res, index => {
+          if (abort.signal.aborted) return;
+          all = index.presets;
+          setCatalog(all);
+          setLimited(index.limited);
+        }, async ({ wav, ...v }) => {
+          if (abort.signal.aborted) return;
+          try {
+            const bytes = Uint8Array.from(atob(wav), c => c.charCodeAt(0));
+            const clip = prepareClip(await deck.context.decodeAudioData(bytes.buffer));
+            ready.push({ ...v, clip });
+            if (!abort.signal.aborted && (ready.length <= 4 || ready.length % 8 === 0)) setTakes(ready.slice());
+          } catch { /* Corrupt samples can be retried without replaying other voices. */ }
+        });
+      } catch {
         if (abort.signal.aborted) return;
-        try {
-          const bytes = Uint8Array.from(atob(wav), c => c.charCodeAt(0));
-          const clip = prepareClip(await deck.context.decodeAudioData(bytes.buffer));
-          ready.push({ ...v, clip });
-        } catch { /* A broken sample can be regenerated below. */ }
+        if (all.length) setError("Download interrupted. Reload to get the rest of the stored clips.");
       }
-      if (!abort.signal.aborted) setTakes(ready.slice());
-      const all = await library;
       if (abort.signal.aborted) return;
-      setCatalog(all);
+      setTakes(ready.slice());
+      // Preserve access to the rest of the catalog without synthesizing it.
+      try {
+        const response = await fetch("/api/duplex", {
+          headers, signal: AbortSignal.any([abort.signal, AbortSignal.timeout(25000)]),
+        });
+        if (!response.ok) throw new Error();
+        const library: Preset[] = await response.json();
+        const known = new Set(all.map(v => v.id));
+        all = [...all, ...library.filter(v => !known.has(v.id)).sort((a,b) => rank(b) - rank(a))];
+        if (!abort.signal.aborted) setCatalog(all);
+      } catch {
+        if (!all.length && !abort.signal.aborted) setError("Google’s catalog is unavailable. Try AI Studio below.");
+      }
+      if (abort.signal.aborted) return;
       try {
         const cache = await caches.open(cacheName);
         const index = new Map(all.map(v => [cacheKey(v.id), v]));
@@ -93,11 +109,14 @@ export default function VoiceSamples() {
     };
   }, []);
 
-  const filter = (v: Preset) => (!starsOnly || saved.includes(v.id)) && matches(v, query);
+  const ny = (catalog ?? []).filter(v => v.newYork).length;
+  const filter = (v: Preset) => (scope === "all" || v.newYork || (scope === "us" && v.americanMale))
+    && (!starsOnly || saved.includes(v.id)) && matches(v, query);
   const shown = takes.filter(filter);
   const readyIds = new Set(takes.map(v => v.id));
   const remaining = (catalog ?? []).filter(v => !readyIds.has(v.id) && filter(v));
-  const batch = remaining.slice(0, batchSize);
+  const batch = scope === "all" ? remaining.slice(0, 1) : remaining;
+  const total = shown.length + remaining.length;
 
   async function prepare() {
     const deck = player.current;
@@ -106,6 +125,7 @@ export default function VoiceSamples() {
     pending.current = abort;
     setBusy(true);
     setError("");
+    setLimited(false);
     let failures = 0;
     const add = async (v: Preset) => {
       try {
@@ -114,6 +134,7 @@ export default function VoiceSamples() {
           body: JSON.stringify({ sample: true, short: true, voice: v.id, mode: "clean" }),
           signal: AbortSignal.any([abort.signal, AbortSignal.timeout(24000)]),
         });
+        if (res.status === 429) { setLimited(true); abort.abort(); return; }
         if (!res.ok) throw new Error();
         const bytes = await res.arrayBuffer();
         const clip = prepareClip(await deck.context.decodeAudioData(bytes.slice(0)));
@@ -161,16 +182,22 @@ export default function VoiceSamples() {
       <header><span>Roastie</span><span>VOICE TEST</span></header>
       <h1>“{quickLine}”</h1>
       <p className={styles.intro}>Tap a voice to listen. Tap another to cut it off.</p>
+      <div className={styles.scope} role="group" aria-label="Voice group">
+        <button aria-pressed={scope === "us"} onClick={() => setScope("us")}>US men + NY</button>
+        <button aria-pressed={scope === "ny"} onClick={() => setScope("ny")}>New York {catalog && ny}</button>
+        <button aria-pressed={scope === "all"} onClick={() => setScope("all")}>All presets</button>
+      </div>
       <div className={styles.tools}>
         <input type="search" aria-label="Search presets" placeholder="Search name or tone" value={query}
           onChange={e => setQuery(e.target.value)}/>
         <button aria-pressed={starsOnly} onClick={() => setStarsOnly(!starsOnly)}>★ Saved {saved.length}</button>
       </div>
       <div className={styles.summary} role="status">
-        <span>{shown.length} ready {busy && (pending.current ? "· Preparing…" : "· Loading…")}</span>
+        <span>{shown.length} of {total} ready {busy && (pending.current ? "· Preparing…" : "· Loading…")}</span>
         {selected && <a href={"/duplex?voice=" + encodeURIComponent(selected)}>Try {selected} live →</a>}
       </div>
-      {offline && <p>Full catalog unavailable. Showing featured voices.</p>}
+      {limited && <p>Google’s quota paused generation. Ready clips still play.</p>}
+      {!busy && catalog && !ny && scope !== "all" && <p>No New York labels found in Google’s catalog.</p>}
       {error && <p role="alert">{error}</p>}
       <ul>
         {shown.map(take => {
@@ -180,7 +207,7 @@ export default function VoiceSamples() {
               <span className={styles.icon}><svg viewBox="0 0 20 20" width="21" height="21" aria-hidden>
                 <path fill="currentColor" d={active ? "M4 4h12v12H4z" : "M5 2 18 10 5 18Z"}/>
               </svg></span>
-              <span className={styles.name}><strong>{take.id}</strong><small>{take.info || take.description}</small></span>
+              <span className={styles.name}><strong>{take.id}</strong><small>{take.newYork && "NY match · "}{take.info || take.description}</small></span>
               <svg className={styles.wave} viewBox="0 0 108 36" aria-hidden>
                 {take.clip.peaks.map((height, i) => <rect key={i} x={3*i} y={18-height/2} width="2" height={height} rx="1" fill="currentColor"/>)}
               </svg>
@@ -193,14 +220,15 @@ export default function VoiceSamples() {
           </li>;
         })}
       </ul>
-      {!busy && !shown.length && !batch.length && <p>{starsOnly && !saved.length ? "Star a voice to save it here." : "No matches. Try fewer words."}</p>}
+      {!busy && !shown.length && !batch.length && catalog && (scope !== "ny" || ny > 0) && <p>{starsOnly && !saved.length ? "Star a voice to save it here." : "No matches. Try fewer words."}</p>}
       <div className={styles.more}>
         {pending.current ? <button onClick={() => pending.current?.abort()}>Stop preparing</button> :
           !busy && batch.length > 0 && <>
-            <button onClick={prepare}>Prepare {batch.length === 1 ? batch[0].id : "next " + batch.length + " voices"}</button>
-            <small>{remaining.length} more · {batch.slice(0, 3).map(v => v.id).join(", ")}{batch.length > 3 && "…"}</small>
+            <button onClick={prepare}>Generate {batch.length === 1 ? batch[0].id : "all " + batch.length + " missing clips"}</button>
+            <small>Uses Gemini TTS quota. Playing ready clips is free.</small>
           </>}
-        <small>Gemini TTS samples · No microphone or live call</small>
+        <small>New York matches come from Google’s voice descriptions.</small>
+        <a href="https://aistudio.google.com/generate-speech">Google AI Studio ↗</a>
       </div>
     </div>
   </main>;

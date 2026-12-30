@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // The audition library is generated once during this preview build.
+  ...(process.env.VERCEL_ENV === "preview" && process.env.VERCEL_GIT_COMMIT_REF === "codex/roastie-duplex"
+    ? { staticPageGenerationTimeout: 1200 } : {}),
   serverExternalPackages: ["ws"],
   // Next 16 blocks dev-resource/HMR requests whose browser origin is not
   // explicitly trusted. The owner's phone reaches this checkout over the

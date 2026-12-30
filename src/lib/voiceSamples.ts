@@ -1,6 +1,25 @@
 import type { GoogleGenAI } from "gemini-live-sdk";
 import { isPresetName, quickLine, sampleLine, type Preset } from "@/lib/duplexOptions";
 
+// Use Google's region and locale even for regional labels like "Northwest".
+// A New York mention in the catalog is a lead, not a verified performance.
+export function auditionTags(v: {
+  gender?: string; language_code?: string; region_code?: string; accent?: string;
+  description?: string; display_name?: string; persona?: string;
+}) {
+  const text = [v.accent, v.display_name, v.description, v.persona].join(" ");
+  const newYork = /\b(new[ -]?york(?:er)?|nyc|brooklyn|bronx|queens|manhattan|staten island|long island|ny)\b/i.test(text);
+  const english = !v.language_code || /^en([-_]|$)/i.test(v.language_code);
+  const american = /^en[-_]US(\b|_)/i.test(v.language_code ?? "") || /^US$/i.test(v.region_code ?? "") ||
+    /\b(american|united states|usa|u\.s\.)\b/i.test(v.accent ?? "") ||
+    /\b(american (english|accent)|general american|us english)\b/i.test(text);
+  const male = v.gender ? /^male$/i.test(v.gender.trim()) : /\b(male|man|masculine)\b/i.test(text);
+  return {
+    ...(newYork && { newYork: true }),
+    ...(male && english && (american || newYork) && { americanMale: true }),
+  };
+}
+
 export async function listPresets(ai: GoogleGenAI, signal: AbortSignal): Promise<Preset[]> {
   const voices = new Map<string, Preset>();
   const tokens = new Set<string>();
@@ -14,7 +33,7 @@ export async function listPresets(ai: GoogleGenAI, signal: AbortSignal): Promise
       const info = [v.display_name !== v.id && v.display_name, v.gender,
         v.pitch && v.pitch + " pitch", v.accent, v.language_code, v.persona, v.context]
         .filter(Boolean).join(" · ");
-      voices.set(v.id, { id: v.id, info, description: v.description });
+      voices.set(v.id, { id: v.id, info, description: v.description, ...auditionTags(v) });
     }
     page_token = page.next_page_token;
     if (page_token && tokens.has(page_token)) throw new Error("Repeated catalog page");

@@ -11,7 +11,7 @@ const featured = {
   Schedar: "Even", Kore: "Firm", Fola: "Duplex default",
 };
 
-export type Preset = { id: string; info: string; description?: string };
+export type Preset = { id: string; info: string; description?: string; newYork?: boolean; americanMale?: boolean };
 export const fallbackVoices: Preset[] = Object.entries(featured).map(([id, info]) => ({ id, info }));
 export function isPresetName(id: unknown): id is string {
   return typeof id === "string" && !/^voice(key)?_/i.test(id) &&
@@ -31,5 +31,5 @@ export function rank(v: Preset) {
 
 export const favoritesKey = "roastie.presetStars";
 export const quickLine = "Oh, you’re kidding me.";
-export const batchSize = 12;
+export type VoiceIndex = { presets: Preset[]; available: number; limited: boolean };
 export type Starter = Preset & { wav: string };
