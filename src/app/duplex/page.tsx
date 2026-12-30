@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { InteractionWebRTCConnection, InteractionWebRTCTransport } from "gemini-live-sdk/web";
-import { direction, voices } from "@/lib/duplexOptions";
+import { direction, originalPresets } from "@/lib/duplexOptions";
+import VoicePicker from "./VoicePicker";
 import styles from "./voice.module.css";
 
 type Call = {
@@ -34,7 +35,7 @@ export default function DuplexPage() {
   const output = useRef<HTMLAudioElement>(null);
   const [phase, setPhase] = useState<"idle" | "mic" | "connecting" | "live" | "ended">("idle");
   const [mode, setMode] = useState<"clean" | "vulgar">("clean");
-  const [voice, setVoice] = useState(voices[0]);
+  const [voice, setVoice] = useState(originalPresets[0]);
   const [notes, setNotes] = useState(direction);
   const [muted, setMuted] = useState(false);
   const [error, setError] = useState("");
@@ -149,9 +150,7 @@ export default function DuplexPage() {
       <div className={styles.controls}>
         {error && <p role="alert">{error}</p>}
         {!busy && <div className={styles.options}>
-          <label>Voice preset<select value={voice} onChange={e => setVoice(e.target.value)}>
-            {voices.map(v => <option key={v}>{v}</option>)}
-          </select></label>
+          <VoicePicker voice={voice} choose={setVoice}/>
           <details onToggle={e => { if (e.currentTarget.open) e.currentTarget.scrollIntoView({ block: "nearest" }); }}>
             <summary>Actor directions</summary>
             <textarea aria-label="Actor directions" rows={6} maxLength={650} value={notes} onChange={e => setNotes(e.target.value)}/>
