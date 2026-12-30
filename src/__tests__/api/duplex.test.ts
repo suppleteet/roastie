@@ -41,6 +41,16 @@ describe("voice-only Duplex preview", () => {
     });
   });
 
+  it("accepts Chrome same-origin requests behind a preview proxy", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "");
+    const res = await POST(new Request("http://internal/api/duplex", {
+      method: "POST", headers: {
+        origin: "https://preview.example", "sec-fetch-site": "same-origin", "x-roastie-call": "duplex",
+      },
+    }));
+    expect(res.status).toBe(503);
+  });
+
   it("rejects other origins, arbitrary modes, production and missing keys before dialing", async () => {
     vi.stubGlobal("fetch", vi.fn());
     vi.stubEnv("GEMINI_API_KEY", "test");

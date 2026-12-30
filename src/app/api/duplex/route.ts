@@ -10,7 +10,11 @@ function reply(data: Record<string, string>, status = 200) {
 // This endpoint is for local development and the Vercel preview only.
 export async function POST(req: Request) {
   if (process.env.VERCEL_ENV === "production") return new Response(null, { status: 404 });
-  if (req.headers.get("origin") !== new URL(req.url).origin ||
+  // Next can reconstruct req.url with an internal host behind a proxy.
+  // Use the browser's fetch metadata when available.
+  const site = req.headers.get("sec-fetch-site");
+  const sameOrigin = site ? site === "same-origin" : req.headers.get("origin") === new URL(req.url).origin;
+  if (!sameOrigin ||
       req.headers.get("x-roastie-call") !== "duplex") {
     return reply({ error: "Open the call page again and retry." }, 403);
   }
