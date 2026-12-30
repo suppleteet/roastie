@@ -1,5 +1,6 @@
+import { catalogTags } from "@/lib/voiceTags";
 import type { GoogleGenAI } from "gemini-live-sdk";
-import { isPresetName, quickLine, sampleLine, type Preset } from "@/lib/duplexOptions";
+import { isPresetName, quickLine, quickStyle, sampleLine, type Preset } from "@/lib/duplexOptions";
 
 // Use Google's region and locale even for regional labels like "Northwest".
 // A New York mention in the catalog is a lead, not a verified performance.
@@ -33,7 +34,8 @@ export async function listPresets(ai: GoogleGenAI, signal: AbortSignal): Promise
       const info = [v.display_name !== v.id && v.display_name, v.gender,
         v.pitch && v.pitch + " pitch", v.accent, v.language_code, v.persona, v.context]
         .filter(Boolean).join(" · ");
-      voices.set(v.id, { id: v.id, info, description: v.description, ...auditionTags(v) });
+      const region = auditionTags(v);
+      voices.set(v.id, { id: v.id, info, description: v.description, ...region, tags: catalogTags(v, region.newYork) });
     }
     page_token = page.next_page_token;
     if (page_token && tokens.has(page_token)) throw new Error("Repeated catalog page");
@@ -43,8 +45,8 @@ export async function listPresets(ai: GoogleGenAI, signal: AbortSignal): Promise
   return [...voices.values()];
 }
 
-export async function renderSample(ai: GoogleGenAI, voice: string, signal: AbortSignal, short: boolean) {
-  const style = short ? "Dry, wry, slightly exasperated. Quick and conversational."
+export async function renderSample(ai: GoogleGenAI, voice: string, signal: AbortSignal, short: boolean, notes?: string) {
+  const style = short ? notes?.trim() || quickStyle
     : "Dry, impatient, conversational. A tiny pause after hello.";
   const clip = await ai.interactions.create({
     api_version: "v1beta", model: "gemini-3.8-flash-tts", store: false,

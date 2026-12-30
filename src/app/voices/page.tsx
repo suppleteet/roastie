@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { favoritesKey, isPresetName, quickLine, rank, type Preset } from "@/lib/duplexOptions";
+import { auditionKey, direction, quickStyle, favoritesKey, isPresetName, quickLine, rank, type Preset } from "@/lib/duplexOptions";
+import TagPicker from "./TagPicker";
+import { groups, matchesTags, toggleTag, type Tags } from "@/lib/voiceTags";
 import { Player, prepareClip, type Clip } from "./player";
 import { readLibrary } from "./library";
 import styles from "./page.module.css";
@@ -11,7 +13,7 @@ const cacheName = "roastie-quick-clips-v1";
 const headers = { "x-roastie-call": "duplex" };
 const cacheKey = (id: string) => "/voices/clips/" + encodeURIComponent(id);
 const matches = (v: Preset, query: string) => {
-  const text = [v.id, v.info, v.description].join(" ").toLowerCase();
+  const text = [v.id, v.info, v.description, ...Object.values(v.tags ?? {}).flat()].join(" ").toLowerCase();
   return query.toLowerCase().trim().split(/\s+/).every(w => w === "male" ? /\bmale\b/.test(text) : text.includes(w));
 };
 
@@ -27,6 +29,11 @@ export default function VoiceSamples() {
   const [selected, setSelected] = useState("");
   const [saved, setSaved] = useState<string[]>([]);
   const [starsOnly, setStarsOnly] = useState(false);
+  const [tags, setTags] = useState<Tags>({});
+  const [notes, setNotes] = useState(quickStyle);
+  const [variants, setVariants] = useState(new Map<string, Map<string, Clip>>());
+  const [preparing, setPreparing] = useState(false);
+  const [making, setMaking] = useState("");
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
 
@@ -34,8 +41,9 @@ export default function VoiceSamples() {
     const abort = new AbortController();
     const deck = new Player();
     player.current = deck;
-    const stop = () => { deck.stop(); setPlaying(""); };
+    const stop = () => { pending.current?.abort(); deck.stop(); setPlaying(""); };
     window.addEventListener("pagehide", stop);
+    try { setNotes(sessionStorage.getItem(auditionKey) || quickStyle); } catch { /* Session only. */ }
     try {
       const ids: unknown = JSON.parse(localStorage.getItem(favoritesKey) ?? "[]");
       if (Array.isArray(ids)) setSaved(ids.filter(isPresetName));
@@ -110,20 +118,46 @@ export default function VoiceSamples() {
   }, []);
 
   const ny = (catalog ?? []).filter(v => v.newYork).length;
-  const filter = (v: Preset) => (scope === "all" || v.newYork || (scope === "us" && v.americanMale))
-    && (!starsOnly || saved.includes(v.id)) && matches(v, query);
-  const shown = takes.filter(filter);
-  const readyIds = new Set(takes.map(v => v.id));
-  const remaining = (catalog ?? []).filter(v => !readyIds.has(v.id) && filter(v));
-  const batch = scope === "all" ? remaining.slice(0, 1) : remaining;
-  const total = shown.length + remaining.length;
+  const base = (catalog ?? []).filter(v => (scope === "all" || v.newYork || (scope === "us" && v.americanMale))
+    && (!starsOnly || saved.includes(v.id)) && matches(v, query));
+  const filtered = base.filter(v => matchesTags(v, tags));
+  const style = notes.trim() || quickStyle;
+  const edited = style !== quickStyle;
+  const ready = edited ? variants.get(style) ?? new Map<string, Clip>()
+    : new Map(takes.map(t => [t.id, t.clip]));
+  const remaining = filtered.filter(v => !ready.has(v.id));
+  const available = filtered.length - remaining.length;
+  const allTags = groups.flatMap(group => (tags[group] ?? []).map(label => ({ group, label })));
+  const visible = filtered.filter(v => ready.has(v.id) || (edited && scope !== "all"));
+  // Keep the extended catalog browsable without generating unseen combinations.
+  if (scope === "all" && !busy) visible.push(...remaining.slice(0, 60));
 
-  async function prepare() {
+  function stop() {
+    player.current?.stop();
+    setPlaying("");
+    if (making) pending.current?.abort();
+  }
+
+  function edit(text: string) {
+    stop();
+    pending.current?.abort();
+    setNotes(text);
+    setError("");
+    try { sessionStorage.setItem(auditionKey, text.trim() || quickStyle); } catch { /* Session only. */ }
+  }
+
+  async function prepare(batch: Preset[], audition = false) {
     const deck = player.current;
-    if (!deck || busy || pending.current) return;
+    if (!deck || !batch.length || (pending.current && !making)) return;
+    if (audition) {
+      stop();
+      // Unlock the audio output within the original tap, before waiting for TTS.
+      void deck.context.resume().catch(() => undefined);
+    }
     const abort = new AbortController();
     pending.current = abort;
-    setBusy(true);
+    setPreparing(!audition);
+    setMaking(audition ? batch[0].id : "");
     setError("");
     setLimited(false);
     let failures = 0;
@@ -131,14 +165,24 @@ export default function VoiceSamples() {
       try {
         const res = await fetch("/api/duplex", {
           method: "POST", headers: { ...headers, "Content-Type": "application/json" },
-          body: JSON.stringify({ sample: true, short: true, voice: v.id, mode: "clean" }),
+          body: JSON.stringify({ sample: true, short: true, voice: v.id, mode: "clean", direction: style }),
           signal: AbortSignal.any([abort.signal, AbortSignal.timeout(24000)]),
         });
+        if (abort.signal.aborted) return;
         if (res.status === 429) { setLimited(true); abort.abort(); return; }
         if (!res.ok) throw new Error();
         const bytes = await res.arrayBuffer();
         const clip = prepareClip(await deck.context.decodeAudioData(bytes.slice(0)));
         if (abort.signal.aborted) return;
+        if (audition) play({ ...v, clip });
+        if (edited) {
+          setVariants(prev => {
+            const next = new Map(prev);
+            next.set(style, new Map(prev.get(style)).set(v.id, clip));
+            return next;
+          });
+          return;
+        }
         setTakes(prev => [...prev, { ...v, clip }]);
         try {
           const cache = await caches.open(cacheName);
@@ -150,15 +194,17 @@ export default function VoiceSamples() {
       await Promise.all(batch.slice(i, i + 2).map(add));
       if (failures >= 2) break;
     }
+    if (pending.current !== abort) return;
     pending.current = null;
-    setBusy(false);
-    if (failures && !abort.signal.aborted) setError("Some clips couldn’t be prepared. Try again in a minute.");
+    setMaking("");
+    setPreparing(false);
+    if (failures && !abort.signal.aborted) setError("Some clips failed. Try again in a minute.");
   }
 
   function play(take: Take) {
     const deck = player.current;
     if (!deck) return;
-    if (playing === take.id) {
+    if (playing === take.id && !making) {
       deck.stop();
       setPlaying("");
       return;
@@ -181,36 +227,70 @@ export default function VoiceSamples() {
     <div className={styles.sheet}>
       <header><span>Roastie</span><span>VOICE TEST</span></header>
       <h1>“{quickLine}”</h1>
-      <p className={styles.intro}>Tap a voice to listen. Tap another to cut it off.</p>
+      <details className={styles.direction}>
+        <summary>Actor direction <span>{style === quickStyle ? "Short" : style === direction ? "Full Roastie" : "Custom"}</span></summary>
+        <textarea aria-label="Sample actor direction" value={notes} maxLength={650} rows={5}
+          onChange={e => edit(e.target.value)} placeholder={quickStyle}/>
+        <div>
+          <button onClick={() => edit(quickStyle)} aria-pressed={!edited}>Short</button>
+          <button onClick={() => edit(direction)} aria-pressed={style === direction}>Full Roastie</button>
+          <small>{notes.length}/650</small>
+        </div>
+        <p>{edited ? "Try live carries this direction into the call. Switch to Short for the original clips."
+          : "These clips use the short direction above. Live calls default to the full Roastie direction."}</p>
+      </details>
       <div className={styles.scope} role="group" aria-label="Voice group">
         <button aria-pressed={scope === "us"} onClick={() => setScope("us")}>US men + NY</button>
         <button aria-pressed={scope === "ny"} onClick={() => setScope("ny")}>New York {catalog && ny}</button>
         <button aria-pressed={scope === "all"} onClick={() => setScope("all")}>All presets</button>
       </div>
       <div className={styles.tools}>
-        <input type="search" aria-label="Search presets" placeholder="Search name or tone" value={query}
+        <input type="search" aria-label="Search presets" placeholder="Search voices" value={query}
           onChange={e => setQuery(e.target.value)}/>
+        <TagPicker voices={base} selected={tags} apply={setTags}/>
         <button aria-pressed={starsOnly} onClick={() => setStarsOnly(!starsOnly)}>★ Saved {saved.length}</button>
       </div>
+      {allTags.length > 0 && <div className={styles.chips}>
+        {allTags.map(({group, label}) => <button key={group + label} aria-label={"Remove " + label}
+          onClick={() => setTags(toggleTag(tags, group, label))}>{label} ×</button>)}
+        <button onClick={() => setTags({})}>Clear</button>
+      </div>}
       <div className={styles.summary} role="status">
-        <span>{shown.length} of {total} ready {busy && (pending.current ? "· Preparing…" : "· Loading…")}</span>
-        {selected && <a href={"/duplex?voice=" + encodeURIComponent(selected)}>Try {selected} live →</a>}
+        <span>{available} of {filtered.length} ready {busy && "· Loading…"}</span>
+        {selected && <a href={"/duplex?voice=" + encodeURIComponent(selected) + (edited ? "&audition=1" : "")}>Try {selected} live →</a>}
       </div>
+      {preparing ? <button className={styles.generate} onClick={() => pending.current?.abort()}>Stop preparing</button>
+        : edited && remaining.length > 0 && <div className={styles.notice}>
+          <p>Tap + to generate one clip with this direction. New clips use Gemini quota.</p>
+          {scope !== "all" && remaining.length > 1 && !busy && <button className={styles.generate}
+            disabled={!!making} onClick={() => void prepare(remaining)}>Generate all {remaining.length} missing clips</button>}
+        </div>}
       {limited && <p>Google’s quota paused generation. Ready clips still play.</p>}
       {!busy && catalog && !ny && scope !== "all" && <p>No New York labels found in Google’s catalog.</p>}
       {error && <p role="alert">{error}</p>}
       <ul>
-        {shown.map(take => {
+        {visible.map(take => {
+          const clip = ready.get(take.id);
           const active = playing === take.id;
+          const waiting = making === take.id;
+          const caption = [...(take.tags?.Age ?? []), ...(take.tags?.Texture ?? []),
+            ...(take.tags?.Delivery ?? []), take.info || take.description].filter(Boolean).join(" · ");
           return <li key={take.id} data-playing={active}>
-            <button className={styles.listen} aria-label={(active ? "Stop " : "Play ") + take.id} onClick={() => play(take)}>
-              <span className={styles.icon}><svg viewBox="0 0 20 20" width="21" height="21" aria-hidden>
+            <button className={styles.listen} disabled={!clip && preparing}
+              aria-label={(waiting ? "Cancel " : active ? "Stop " : clip ? "Play " : "Generate ") + take.id}
+              onClick={() => {
+                if (waiting) return stop();
+                if (!clip) return void prepare([take], true);
+                if (making) pending.current?.abort();
+                play({ ...take, clip });
+              }}>
+              <span className={styles.icon}>{waiting ? "…" : !clip ? "+" : <svg viewBox="0 0 20 20" width="21" height="21" aria-hidden>
                 <path fill="currentColor" d={active ? "M4 4h12v12H4z" : "M5 2 18 10 5 18Z"}/>
-              </svg></span>
-              <span className={styles.name}><strong>{take.id}</strong><small>{take.newYork && "NY match · "}{take.info || take.description}</small></span>
-              <svg className={styles.wave} viewBox="0 0 108 36" aria-hidden>
-                {take.clip.peaks.map((height, i) => <rect key={i} x={3*i} y={18-height/2} width="2" height={height} rx="1" fill="currentColor"/>)}
-              </svg>
+              </svg>}</span>
+              <span className={styles.name}><strong>{take.id}</strong><small>{take.newYork && "NY match · "}{caption}</small></span>
+              {clip && <svg className={styles.wave} viewBox="0 0 108 36" aria-hidden>
+                {clip.peaks.map((height, i) => <rect key={i} x={3*i} y={18-height/2} width="2" height={height} rx="1" fill="currentColor"/>)}
+              </svg>}
             </button>
             <button className={styles.star} aria-label={"Save " + take.id} aria-pressed={saved.includes(take.id)} onClick={() => star(take.id)}>
               <svg width="23" height="23" viewBox="0 0 24 24" aria-hidden>
@@ -220,13 +300,13 @@ export default function VoiceSamples() {
           </li>;
         })}
       </ul>
-      {!busy && !shown.length && !batch.length && catalog && (scope !== "ny" || ny > 0) && <p>{starsOnly && !saved.length ? "Star a voice to save it here." : "No matches. Try fewer words."}</p>}
+      {!busy && !filtered.length && catalog && (scope !== "ny" || ny > 0) && <p>{starsOnly && !saved.length ? "Star a voice to save it here." : "No matches. Try clearing tags or search."}</p>}
       <div className={styles.more}>
-        {pending.current ? <button onClick={() => pending.current?.abort()}>Stop preparing</button> :
-          !busy && batch.length > 0 && <>
-            <button onClick={prepare}>Generate {batch.length === 1 ? batch[0].id : "all " + batch.length + " missing clips"}</button>
-            <small>Uses Gemini TTS quota. Playing ready clips is free.</small>
-          </>}
+        {!preparing && !making && !busy && !edited && remaining.length > 0 && scope !== "all" && <>
+          <button onClick={() => void prepare(remaining)}>Generate {remaining.length === 1 ? remaining[0].id : "all " + remaining.length + " missing clips"}</button>
+          <small>Uses Gemini TTS quota. Playing ready clips is free.</small>
+        </>}
+        {scope === "all" && !edited && remaining.length > 0 && <small>Tap + to generate a new clip using Gemini quota.{remaining.length > 60 && " Showing the first 60 unprepared voices. Narrow the list with tags."}</small>}
         <small>New York matches come from Google’s voice descriptions.</small>
         <a href="https://aistudio.google.com/generate-speech">Google AI Studio ↗</a>
       </div>

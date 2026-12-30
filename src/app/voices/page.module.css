@@ -49,3 +49,42 @@
 .scope button[aria-pressed=true] {background:#251f30;color:white}
 .scope + .tools {margin:10px 0 4px}
 .more a {color:var(--accent);font-weight:600}
+
+.direction {border-block:1px solid var(--line);margin:15px 0 12px}
+.direction summary {cursor:pointer;display:flex;align-items:center;gap:9px;min-height:46px;font-size:15px;font-weight:650}
+.direction summary::-webkit-details-marker {display:none}
+.direction summary span {margin-left:auto;color:var(--accent);font-size:13px}
+.direction summary::after {content:"+";font-size:20px;font-weight:500}
+.direction[open] summary::after {content:"−"}
+.direction textarea {display:block;width:100%;padding:11px;border-radius:12px;border:1px solid #ccc5c1;background:#fffefa;font:16px/1.45 system-ui;resize:vertical}
+.direction>div,.chips {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:9px 0}
+.direction small {margin-left:auto;color:#655d72;font-variant-numeric:tabular-nums}
+.direction>div button,.sheet .chips button {padding:7px 12px;min-height:40px;border-radius:100px;border:1px solid #cdc6c1;font-size:14px;font-weight:600;background:#fffefa}
+.sheet .direction p,.sheet .notice p {padding:0 0 12px;font-size:13px}
+.direction+.scope {margin-top:0}
+.tools .tagsButton {display:flex;align-items:center;gap:5px}
+.sheet .tools>.tagsButton[data-active=true],.sheet .chips button[aria-pressed=true],.direction>div button[aria-pressed=true] {background:var(--accent);border-color:var(--accent);color:white}
+.sheet>.chips button:not(:last-child) {background:#eae2ff;color:#4b29ad;border-color:transparent}
+.sheet>.chips button:last-child {background:transparent;border:none}
+.chips button:disabled {opacity:.42;cursor:default}
+.chips button span {opacity:.75;font-variant-numeric:tabular-nums;margin-left:3px;font-size:12px}
+.sheet .generate {width:100%;font-weight:650;background:#251f30;color:#fffefa;border-radius:12px;padding:10px;font-size:14px;margin-bottom:10px}
+.sheet .generate:disabled {opacity:.5}
+.listen:disabled {opacity:.45}
+.icon {font-size:23px}
+.dialog {width:min(100%,550px);max-width:100%;max-height:min(90dvh,780px);margin:auto auto 0;background:#f8f4eb;color:inherit;border-radius:24px 24px 0 0;padding:16px 20px max(18px,env(safe-area-inset-bottom));overflow:hidden}
+.dialog::backdrop {background:#20163188}
+.dialog[open] {display:flex;flex-direction:column}
+.dialogHeader,.dialogFooter {display:flex;align-items:center;justify-content:space-between;gap:15px}
+.dialogHeader h2 {font:bold 28px/1 Georgia,serif;letter-spacing:-.05em}
+.dialogHeader button {font-size:24px;line-height:1;width:46px;padding:0}
+.dialog>p {padding:5px 0 12px;font-size:13px}
+.tagScroll {overflow:auto;overscroll-behavior:contain;border-block:1px solid var(--line);padding-bottom:12px;min-height:0}
+.tagScroll legend {font-size:15px;font-weight:700}
+.tagScroll fieldset {margin-top:15px}
+.dialogFooter {padding-top:12px}
+.dialogFooter button {border:none}
+.dialogFooter button:last-child {background:#251f30;color:white;flex:1}
+@media(min-width:600px){.dialog {margin:auto;border-radius:22px}}
+@media(max-width:396px){.tools>button,.tools>input{padding-inline:9px}.tools{gap:6px}}
+@media(max-width:350px){.tools>.tagsButton svg{display:none}}

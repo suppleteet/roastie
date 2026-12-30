@@ -1,3 +1,5 @@
+import type { Tags } from "@/lib/voiceTags";
+
 export const originalPresets = ["Algenib", "Charon", "Orus", "Gacrux", "Schedar", "Kore", "Fola"];
 // Google’s featured studio presets plus the Duplex default, for offline catalog fallback.
 const featured = {
@@ -11,7 +13,7 @@ const featured = {
   Schedar: "Even", Kore: "Firm", Fola: "Duplex default",
 };
 
-export type Preset = { id: string; info: string; description?: string; newYork?: boolean; americanMale?: boolean };
+export type Preset = { id: string; info: string; description?: string; newYork?: boolean; americanMale?: boolean; tags?: Tags };
 export const fallbackVoices: Preset[] = Object.entries(featured).map(([id, info]) => ({ id, info }));
 export function isPresetName(id: unknown): id is string {
   return typeof id === "string" && !/^voice(key)?_/i.test(id) &&
@@ -30,6 +32,8 @@ export function rank(v: Preset) {
 }
 
 export const favoritesKey = "roastie.presetStars";
+export const auditionKey = "roastie.previewDirection";
+export const quickStyle = "Dry, wry, slightly exasperated. Quick and conversational.";
 export const quickLine = "Oh, you’re kidding me.";
 export type VoiceIndex = { presets: Preset[]; available: number; limited: boolean };
 export type Starter = Preset & { wav: string };

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { InteractionWebRTCConnection, InteractionWebRTCTransport } from "gemini-live-sdk/web";
-import { direction, isPresetName, originalPresets } from "@/lib/duplexOptions";
+import { auditionKey, direction, isPresetName, originalPresets } from "@/lib/duplexOptions";
 import VoicePicker from "./VoicePicker";
 import styles from "./voice.module.css";
 
@@ -53,7 +53,14 @@ export default function DuplexPage() {
     setMuted(false);
   }, []);
   useEffect(() => {
-    const preset = new URLSearchParams(location.search).get("voice");
+    const params = new URLSearchParams(location.search);
+    const preset = params.get("voice");
+    if (params.get("audition") === "1") {
+      try {
+        const note = sessionStorage.getItem(auditionKey);
+        if (note && note.length <= 650) setNotes(note);
+      } catch { /* Keep the default live direction if storage is unavailable. */ }
+    }
     if (isPresetName(preset)) setVoice(preset);
     const stop = () => end();
     window.addEventListener("pagehide", stop);

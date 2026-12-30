@@ -59,7 +59,8 @@ export async function POST(req: Request) {
   // Auditions read a fixed line. Never open a Live session or mint a token here.
   if (settings.sample === true) {
     try {
-      const data = await renderSample(ai, voice, req.signal, settings.short === true);
+      const data = await renderSample(ai, voice, req.signal, settings.short === true,
+        settings.direction === undefined ? undefined : notes);
       return new Response(Buffer.from(data, "base64"), {
         headers: { "Content-Type": "audio/wav", "Cache-Control": "private, no-store" },
       });

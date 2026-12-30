@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { direction, quickLine, quickStyle } from "@/lib/duplexOptions";
 import { GET, POST } from "@/app/api/duplex/route";
 
 function call(body: unknown, origin = "https://preview.example") {
@@ -94,8 +95,8 @@ describe("Duplex preset auditions", () => {
     });
     const res = await catalog();
     expect(await res.json()).toEqual([
-      { id: "Puck", info: "male · low pitch" },
-      { id: "Enceladus", info: "", description: "Breathy" },
+      { id: "Puck", info: "male · low pitch", tags: { Gender: ["Male"], Pitch: ["Low pitch"] } },
+      { id: "Enceladus", info: "", description: "Breathy", tags: { Texture: ["Breathy"] } },
     ]);
     expect(urls).toHaveLength(2);
     for (const url of urls) {
@@ -124,6 +125,22 @@ describe("Duplex preset auditions", () => {
     });
     expect(res.headers.get("content-type")).toBe("audio/wav");
     expect(await res.text()).toBe("RIFF");
+  });
+
+  it.each([undefined, direction, "Even drier."])("sets the short sample style without changing the spoken line", async notes => {
+    vi.stubEnv("GEMINI_API_KEY", "test");
+    const requests: Request[] = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      requests.push(new Request(input, init));
+      return Response.json({ id: "test", status: "completed", steps: [{
+        type: "model_output", content: [{ type: "audio", data: "UklGRg==", mime_type: "audio/wav" }],
+      }] });
+    });
+    expect((await call({ mode: "clean", voice: "Fola", sample: true, short: true, direction: notes })).status).toBe(200);
+    expect(requests).toHaveLength(1);
+    expect(await requests[0].json()).toMatchObject({
+      input: [{ content: [{ text: quickLine, annotations: [{ type: "speech_metadata", style: notes ?? quickStyle }] }] }],
+    });
   });
 
   it("keeps both paths preview-only and refuses custom IDs", async () => {
