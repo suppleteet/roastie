@@ -1,19 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { fallbackVoices, isPresetName, originalPresets, sampleLine, type Preset } from "@/lib/duplexOptions";
+import { fallbackVoices, isPresetName, rank, favoritesKey, sampleLine, type Preset } from "@/lib/duplexOptions";
 import styles from "./voice.module.css";
 
-function rank(v: Preset) {
-  if (originalPresets.includes(v.id)) return -1;
-  const text = v.info + " " + (v.description ?? "");
-  return (/\bmale\b/i.test(v.info) ? 8 : 0) + (/\b(en-US|american|new york|brooklyn)\b/i.test(text) ? 5 : 0)
-    + (/\b(mature|older|elderly|aged|senior)\b/i.test(text) ? 4 : 0)
-    + (/gravel|rasp|gruff|wry|sarcas|dry|weathered/i.test(text) ? 3 : 0)
-    + (/low pitch/i.test(v.info) ? 1 : 0);
-}
-
-const favoritesKey = "roastie.presetStars";
 export default function VoicePicker({ voice, choose }: { voice: string; choose: (name: string) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const list = useRef<HTMLDivElement>(null);

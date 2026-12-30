@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { InteractionWebRTCConnection, InteractionWebRTCTransport } from "gemini-live-sdk/web";
-import { direction, originalPresets } from "@/lib/duplexOptions";
+import { direction, isPresetName, originalPresets } from "@/lib/duplexOptions";
 import VoicePicker from "./VoicePicker";
 import styles from "./voice.module.css";
 
@@ -53,6 +53,8 @@ export default function DuplexPage() {
     setMuted(false);
   }, []);
   useEffect(() => {
+    const preset = new URLSearchParams(location.search).get("voice");
+    if (isPresetName(preset)) setVoice(preset);
     const stop = () => end();
     window.addEventListener("pagehide", stop);
     return () => {

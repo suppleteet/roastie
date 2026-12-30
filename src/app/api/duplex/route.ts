@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "gemini-live-sdk";
 import { readLimitedJson, ApiRequestError } from "@/lib/apiRequest";
-import { direction, isPresetName, sampleLine, type Preset } from "@/lib/duplexOptions";
+import { direction, isPresetName } from "@/lib/duplexOptions";
+import { listPresets, renderSample } from "@/lib/voiceSamples";
 import { duplexPersona } from "@/lib/duplexPersona";
 
 function reply(data: Record<string, string>, status = 200) {
@@ -26,28 +27,10 @@ function authorize(req: Request) {
 export async function GET(req: Request) {
   const ai = authorize(req);
   if (ai instanceof Response) return ai;
-  const voices = new Map<string, Preset>();
-  const tokens = new Set<string>();
-  let page_token: string | undefined;
   try {
     const signal = AbortSignal.any([req.signal, AbortSignal.timeout(20000)]);
-    do {
-      const page = await ai.voices.list({
-        api_version: "v1beta", type: ["prebuilt"], page_size: 1000, page_token,
-      }, { signal });
-      for (const v of page.voices ?? []) {
-        if (v.type !== "prebuilt" || !isPresetName(v.id)) continue;
-        const info = [v.display_name !== v.id && v.display_name, v.gender,
-          v.pitch && v.pitch + " pitch", v.accent, v.language_code, v.persona, v.context]
-          .filter(Boolean).join(" · ");
-        voices.set(v.id, { id: v.id, info, description: v.description });
-      }
-      page_token = page.next_page_token;
-      if (page_token && tokens.has(page_token)) throw new Error("Repeated catalog page");
-      if (page_token) tokens.add(page_token);
-    } while (page_token);
-    if (voices.size === 0) throw new Error("Empty catalog");
-    return Response.json([...voices.values()], {
+    const presets = await listPresets(ai, signal);
+    return Response.json(presets, {
       headers: { "Cache-Control": "private, max-age=3600" },
     });
   } catch {
@@ -76,17 +59,7 @@ export async function POST(req: Request) {
   // Auditions read a fixed line. Never open a Live session or mint a token here.
   if (settings.sample === true) {
     try {
-      const clip = await ai.interactions.create({
-        api_version: "v1beta", model: "gemini-3.8-flash-tts", store: false,
-        input: [{ type: "user_input", content: [{
-          type: "text", text: sampleLine,
-          annotations: [{ type: "speech_metadata", style: "Dry, impatient, conversational. A tiny pause after hello." }],
-        }] }],
-        response_format: { type: "audio" },
-        generation_config: { speech_config: [{ voice }] },
-      }, { signal: req.signal, timeout_ms: 20000 });
-      const data = clip.output_audio?.data;
-      if (!data) throw new Error("Missing clip");
+      const data = await renderSample(ai, voice, req.signal, settings.short === true);
       return new Response(Buffer.from(data, "base64"), {
         headers: { "Content-Type": "audio/wav", "Cache-Control": "private, no-store" },
       });

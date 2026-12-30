@@ -19,3 +19,17 @@ export function isPresetName(id: unknown): id is string {
 }
 export const sampleLine = "Well, hello. I had my coat on. What’s your name?";
 export const direction = "You're 78, a Jewish comic from Brooklyn working the last table at a Catskills supper club. You've got your coat on. These people are keeping you from going home. Keep it low, dry and conversational. Take their most ridiculous detail very seriously. Rush the setup, pause a hair, then drop the last word like a bill on the table. Never laugh at your own joke.";
+
+export function rank(v: Preset) {
+  if (originalPresets.includes(v.id)) return -1;
+  const text = v.info + " " + (v.description ?? "");
+  return (/\bmale\b/i.test(v.info) ? 8 : 0) + (/\b(en-US|american|new york|brooklyn)\b/i.test(text) ? 5 : 0)
+    + (/\b(mature|older|elderly|aged|senior)\b/i.test(text) ? 4 : 0)
+    + (/gravel|rasp|gruff|wry|sarcas|dry|weathered/i.test(text) ? 3 : 0)
+    + (/low pitch/i.test(v.info) ? 1 : 0);
+}
+
+export const favoritesKey = "roastie.presetStars";
+export const quickLine = "Oh, you’re kidding me.";
+export const batchSize = 12;
+export type Starter = Preset & { wav: string };

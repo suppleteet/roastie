@@ -1,0 +1,46 @@
+.page {
+  min-height:100dvh;
+  background:#f8f4eb;
+  color:#241e2e;
+  font-family:"Avenir Next", system-ui, sans-serif;
+  --accent:#6236d5;
+  --line:#dcd6ce;
+}
+.sheet {max-width:610px;padding:max(20px,env(safe-area-inset-top)) 20px max(32px,env(safe-area-inset-bottom));margin:auto}
+.sheet header,.tools,.summary,.sheet li,.listen,.star,.icon,.more {display:flex;align-items:center}
+.sheet header,.summary {justify-content:space-between}
+.sheet header {border-bottom:2px solid;padding-bottom:10px}
+.sheet header span:first-child {font:bold italic 26px/1 Georgia,serif;letter-spacing:-.06em;color:var(--accent)}
+.sheet header span:last-child {font:700 11px monospace;letter-spacing:.14em}
+.sheet h1 {margin:26px 0 6px;font:bold clamp(27px,8.55vw,52px)/1.08 Georgia,serif;letter-spacing:-.06em}
+.sheet p {font-size:14px;line-height:1.5;color:#625967;padding:10px 0}
+.sheet .intro {padding:0}
+.sheet button {cursor:pointer;touch-action:manipulation;min-height:46px}
+.tools {margin:20px 0 8px;gap:8px}
+.tools input,.tools button {border-radius:12px;border:1px solid #ccc5c1;padding:10px 12px}
+.tools input {background:#fffefa;min-width:0;flex:1;font-size:16px}
+.tools input::placeholder {color:#766d7b}
+.tools button {font-size:14px;font-weight:650}
+.tools button[aria-pressed=true],.more button {background:#251f30;color:#fff}
+.summary {height:42px;gap:8px;color:#6d6371;font-size:13px;font-weight:600}
+.summary a {color:var(--accent);padding:10px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet ul {border-top:1px solid var(--line)}
+.sheet li {border-bottom:1px solid var(--line);gap:6px}
+.listen {flex:1;min-width:0;text-align:left;gap:12px;padding:13px 0}
+.icon {width:44px;height:44px;flex:none;border-radius:100%;background:var(--accent);color:#fff;justify-content:center}
+.name {display:grid;min-width:0;flex:1;gap:2px}
+.name strong {font-size:18px;letter-spacing:-.02em}
+.name strong {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.name small,.more small {font-size:13px;color:#6a606e}
+.wave {width:clamp(54px,21vw,108px);color:#9387a4}
+.star {width:44px;justify-content:center;color:#887d8b}
+.star[aria-pressed=true],.sheet li[data-playing=true] .wave,.sheet li[data-playing=true] strong {color:var(--accent)}
+.sheet li[data-playing=true] .icon {background:#241e2e}
+.more {flex-direction:column;gap:14px;margin-top:18px;text-align:center}
+.more button {border-radius:30px;width:100%;font-weight:650;padding:6px}
+@media (max-width:360px) {
+  .sheet {padding-inline:14px}
+  .wave {display:none}
+  .tools input,.tools button {padding-inline:8px}
+}
+.name small {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:1.3}
