@@ -20,6 +20,16 @@ type Line = { input: string; output: string };
 const clock = () => performance.now();
 const errorText = (e: unknown) => e instanceof Error ? e.message : String(e);
 
+function Elapsed() {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const start = clock();
+    const id = window.setInterval(() => setSeconds(Math.floor((clock() - start) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return <span>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span>;
+}
+
 export default function LocalPage() {
   const [model, select] = useState<Choice>("gemma");
   const [voice, setVoice] = useState<Voice>("phone");
@@ -100,15 +110,19 @@ export default function LocalPage() {
     setStage("loading");
     setProgress({ label: "Opening worker", loaded: 0, total: 0 });
     const fail = (message: string) => { unload(); issue(message); };
-    const watch = () => {
+    const watch = (preparing = false) => {
       clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => fail("No progress for two minutes. Check Wi-Fi and retry."), 120000);
+      // WebGPU can spend minutes compiling and processing the initial prompt
+      // on software adapters. Keep this separate from download and turn timing.
+      timer.current = window.setTimeout(() => fail(preparing
+        ? "Gemma couldn't finish setup. Switch to Qwen to try the CPU."
+        : "No progress for two minutes. Check Wi-Fi and retry."), preparing ? 360000 : 120000);
     };
     watch();
     try {
       runner.current = new LocalRunner(model, direction.trim() || defaultDirection, p => {
         setProgress(p);
-        if (p) return watch();
+        if (p) return watch(p.label === "Preparing Roastie");
         clearTimeout(timer.current);
         setStage("ready");
       }, fail);
@@ -260,8 +274,9 @@ export default function LocalPage() {
             </button>)}
           </div>
           {loading ? <div className={styles.progress}>
-            <div><b>{progress?.label}</b><span>{percent === null ? "" : percent + "%"}</span></div>
+            <div><b>{progress?.label}</b>{percent !== null && <span>{percent}%</span>}<Elapsed/></div>
             <progress max={100} value={percent ?? undefined}/>
+            {progress?.label === "Preparing Roastie" && <p className={styles.helper}>The model is loaded. Preparing the first conversation can take a few minutes on slower devices.</p>}
             <button onClick={unload}>Cancel</button>
           </div> : <button className={styles.primary} onClick={load}>Load {selected.name}<span aria-hidden="true">↓</span></button>}
           <p className={styles.helper}>Use Wi-Fi and keep this tab open. Chrome can cache the model. If Gemma runs out of memory, choose Qwen.</p>
